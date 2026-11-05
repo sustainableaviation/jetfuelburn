@@ -1,0 +1,50 @@
+/* Wind animation behind the announcement banner (_javascripts/banner-wind.js).
+   The canvas covers the whole banner. It sits above the banner colour and
+   below the banner text. */
+.md-banner {
+    position: relative;
+    isolation: isolate;
+}
+.jfb-wind {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+/* Banner text in the middle of the bar, on a still panel in the banner
+   colour. The panel fades out at both ends, where the wind shows through.
+   The panel reaches past the top and bottom of the bar, which clips it. */
+.md-banner {
+    overflow: hidden;
+}
+.md-banner__inner {
+    text-align: center;
+}
+.md-banner .jfb-banner-link {
+    --jfb-fade: 4rem;
+    position: relative;
+    display: inline-block;
+    padding: 0 var(--jfb-fade);
+}
+.md-banner .jfb-banner-link::before {
+    content: "";
+    position: absolute;
+    top: -2rem;
+    bottom: -2rem;
+    left: 0;
+    right: 0;
+    z-index: -1;
+    /* The theme's banner colour: a light accent tint over the page colour. */
+    background:
+        linear-gradient(var(--md-accent-fg-color--transparent), var(--md-accent-fg-color--transparent)),
+        var(--md-default-bg-color);
+    mask-image: linear-gradient(to right, transparent, #000 var(--jfb-fade), #000 calc(100% - var(--jfb-fade)), transparent);
+}
+/* Phones: shorter fades leave more room for the text. */
+@media screen and (max-width: 44.9375em) {
+    .md-banner .jfb-banner-link {
+        --jfb-fade: 1.5rem;
+    }
+}

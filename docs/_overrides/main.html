@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 
+{# Announcement banner above the header on every page. Deleting everything
+   between the two block tags hides the banner. #}
+{% block announce %}<a class="jfb-banner-link" href="https://aerostats.ch/">Looking for a turnkey solution for flight emissions reporting? <strong>AeroStats</strong> - from the author of JetFuelBurn!</a>{% endblock %}
+
 {% block outdated %}
   You're not viewing the latest version.
   <a href="{{ base_url }}/../{{ config.extra.version.default }}/">
