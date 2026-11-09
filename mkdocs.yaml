@@ -13,6 +13,7 @@ nav:
     - Fuel Burn Calculations: 'interactive/fuel.md'
     - Cabin Class Allocation: 'interactive/allocation.md'
     - Aircraft Type Matrix: 'comparison/comparison.md'
+    - Emissions Calculator: 'calculator.md'
   - API Reference:
     - PL/R-Diagrams: 'api/diagrams.md'
     - Range Equation: 'api/rangeequation.md'
@@ -98,6 +99,7 @@ extra_javascript:
   - https://cdnjs.cloudflare.com/ajax/libs/tablesort/5.7.1/tablesort.min.js
   - _javascripts/tablesort.js
   - _javascripts/banner-wind.js
+  - _javascripts/calculator.js
 extra_css:
   # https://cdnjs.com/libraries/KaTeX
   # unpkg is incredibly slow (17s to load the css file)
