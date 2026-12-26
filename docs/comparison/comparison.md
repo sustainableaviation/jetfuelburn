@@ -24,5 +24,11 @@ The following table shows which aircraft types are supported by each model in th
     - ✗ indicates the aircraft type is not supported
     - Values in parentheses (e.g., A332, B772) indicate the closest available aircraft variant
     - This table shows a representative sample of aircraft types. Most models support many more aircraft types
-    - Check each model's `list_aircraft()` method for the complete list of supported aircraft
+    - Use `list_aircraft()` for models that provide an aircraft lookup
+
+## Models without an aircraft lookup
+
+| Model | Required inputs | Result |
+|-------|-----------------|--------|
+| [Bruder et al. (2026)][jetfuelburn.reducedorder.bruder_etal] | Flight distance and seating capacity (101–600) | Fuel per flight |
 

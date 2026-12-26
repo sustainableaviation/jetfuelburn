@@ -65,12 +65,30 @@ payload_range.calculate(
 Both the range equation and payload/range diagrams cannot capture the full complexity of fuel burn calculations.
 For example, they do not explicitly consider the impact of climb/descent phases. This is why researchers have developed _reduced order models_.
 
-These models are based on detailed simulations, using eg. the [EUROCONTROL BADA](https://www.eurocontrol.int/model/bada) or [Piano X](https://www.lissys.uk/index2.html) software.
-Both are physics-based models that simulate the fuel-burn of aircraft depending on its flight profile. All reduced-order models used these high-resolution models to compute many data points and then fit a simplified (=reduced order) model to these data points. Some reduced order models have only one variable (eg. range), while others have more (eg. range, payload, altitude, etc.). Below is a selection of models implemented in the `jetfuelburn` package:
+Researchers fit these models to data from sources such as flight simulations, operational records and payload/range diagrams.
+The inputs depend on the model. Some require only a distance and an aircraft type or seat count.
+
+#### Bruder et al. (2026)
+
+The [FlightClim fuel model][jetfuelburn.reducedorder.bruder_etal] selects a regression using
+the number of available seats. For a great-circle distance, include the authors' 95 km allowance
+for departure and arrival. Skip this addition if the flight distance already includes it.
+
+```pyodide session='fuel'
+from jetfuelburn.reducedorder import bruder_etal
+
+great_circle_distance = 1405 * ureg.km
+bruder_etal.calculate(
+    distance=great_circle_distance + 95 * ureg.km,
+    available_seats=180,
+)
+```
+
+This flight uses about 4,523 kg of fuel according to the published regression.
 
 #### Yanto et al. (2017-2019)
 
-Reduced-order models always offer multiple aircraft, for which simulations were run. The `list_aircraft` function always returns a list of these aircraft.
+Models keyed by aircraft type provide a `list_aircraft()` method for looking up supported aircraft.
 
 ```pyodide session='fuel'
 from jetfuelburn.reducedorder import yanto_etal

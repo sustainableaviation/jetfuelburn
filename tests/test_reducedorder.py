@@ -13,6 +13,7 @@ from jetfuelburn.reducedorder import (
     myclimate,
     sacchi_etal,
     montlaur_etal,
+    bruder_etal,
     gossling_etal,
     turgut_etal,
     models_for_aircraft,
@@ -28,6 +29,45 @@ from .fixtures.reducedorder import (
     fixture_gossling_gulfstream5,
     fixture_turgut_cruise,
 )
+
+
+@pytest.mark.parametrize(
+    "lower, upper, limit_km, fuel_1000, fuel_limit",
+    [
+        (101, 151, 6000, 3263.26, 17917.76),
+        (152, 201, 7000, 3206.07, 20262.87),
+        (202, 251, 13000, 5729.22, 73896.42),
+        (252, 301, 13450, 7170.90, 98563.86),
+        (302, 600, 14500, 11057.90, 176576.00),
+    ],
+)
+def test_bruder_seat_categories(lower, upper, limit_km, fuel_1000, fuel_limit):
+    """Equation S6 evaluated with the printed coefficients in Table S1."""
+    assert approx_with_units(
+        bruder_etal.calculate(1_000_000 * ureg.m, lower), fuel_1000 * ureg.kg
+    )
+    assert approx_with_units(
+        bruder_etal.calculate(limit_km * ureg.km, upper), fuel_limit * ureg.kg
+    )
+    with pytest.raises(ValueError, match="exceeds"):
+        bruder_etal.calculate(limit_km * ureg.km + 1 * ureg.m, upper)
+
+
+@pytest.mark.parametrize("seats", [100, 601, 150.5])
+def test_bruder_invalid_seats(seats):
+    with pytest.raises(ValueError, match="seats"):
+        bruder_etal.calculate(distance=1500 * ureg.km, available_seats=seats)
+
+
+@pytest.mark.parametrize("distance", [0, -1, float("nan"), float("inf")])
+def test_bruder_invalid_distance(distance):
+    with pytest.raises(ValueError, match="distance"):
+        bruder_etal.calculate(distance * ureg.km, 180)
+
+
+def test_bruder_dimensionality():
+    with pytest.raises(DimensionalityError):
+        bruder_etal.calculate(1500 * ureg.kg, 180)
 
 
 @pytest.mark.parametrize(
@@ -465,7 +505,8 @@ def test_models_for_aircraft():
     assert models_for_aircraft("GLF5") == ["gossling_etal", "seymour_etal"]
     assert models_for_aircraft("Overall") == ["turgut_etal"]
 
-    # models without an list_aircraft() method are never included
+    # Models without a list_aircraft() method are never included.
+    assert "bruder_etal" not in result
     assert "montlaur_etal" not in models_for_aircraft("A320")
     assert "sacchi_etal" not in models_for_aircraft("A320")
 
