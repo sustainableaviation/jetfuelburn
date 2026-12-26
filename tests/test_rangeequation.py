@@ -216,6 +216,42 @@ class TestCalculateFuelConsumptionBreguetImproved:
         # 3. Assert Approximately Equal using helper
         assert approx_with_units(val_improved, val_standard)
 
+    @pytest.mark.parametrize(
+        "distance_km, headwind_kph, expected_kg",
+        [
+            (100, 0, 1870.2515),
+            (1000, -50, 5559.5245),
+            (1000, 0, 5822.5319),
+            (1000, 50, 6121.4111),
+        ],
+    )
+    def test_wind_and_fuel_corrections(self, distance_km, headwind_kph, expected_kg):
+        # Eq. (19), with flight time R/(V - V_headwind) and net losses of
+        # 1.42% of takeoff mass. The prescribed landing mass is 100 tonnes.
+        result = range_equation.calculate_improved(
+            R=distance_km * ureg.km,
+            LD=18,
+            m_after_cruise=100 * ureg.metric_ton,
+            V=800 * ureg.kph,
+            V_headwind=headwind_kph * ureg.kph,
+            TSFC=17 * ureg("mg/(N*s)"),
+        )
+        assert approx_with_units(result, expected_kg * ureg.kg)
+
+    @pytest.mark.parametrize("lost, recovered", [(1, 0), (0, 1)])
+    def test_impossible_fuel_fraction(self, lost, recovered):
+        with pytest.raises(ValueError, match="landing mass"):
+            range_equation.calculate_improved(
+                1000 * ureg.km,
+                18,
+                100 * ureg.metric_ton,
+                800 * ureg.kph,
+                0 * ureg.kph,
+                17 * ureg("mg/(N*s)"),
+                lost,
+                recovered,
+            )
+
     def test_raises_dimensionality_error(self):
         """
         Test that the improved function also checks dimensions via @ureg.check.
@@ -310,6 +346,28 @@ class TestCalculateFuelConsumptionStepclimbArctan:
 
 
 class TestCalculateFuelConsumptionStepclimbIntegration:
+
+    @pytest.mark.parametrize(
+        "override",
+        [
+            {"R": -1 * ureg.km},
+            {"TSFC": -1 * ureg("mg/(N*s)")},
+            {"TSFC": lambda M, h: 0 * ureg("mg/(N*s)")},
+            {"LD": 0},
+            {"LD": lambda L, M, h: 18 if L < 981000 * ureg.N else -1},
+        ],
+    )
+    def test_invalid_integration_inputs(self, override):
+        params = dict(
+            m_after_cruise=100 * ureg.metric_ton,
+            R=2000 * ureg.nmi,
+            h=35000 * ureg.feet,
+            M=0.78,
+            TSFC=17 * ureg("mg/(N*s)"),
+            LD=18,
+        )
+        with pytest.raises(ValueError):
+            range_equation.calculate_stepclimb_integration(**(params | override))
 
     def test_valid_input_scalar(self):
         """Test integration method with scalar TSFC and LD inputs."""

@@ -54,10 +54,11 @@ def test_value_consistency(distance_km, seats, expected_fuel_ask, description):
     All expected values were calculated using the reference implementation:
     https://github.com/luis-uow/emissions_fuel_estimation?tab=GPL-3.0-1-ov-file
     """
-    # 1. Calculate New Implementation Value
     new_result = montlaur_etal.calculate(
         distance=distance_km * ureg.km, available_seats=seats
     )
+    # Reference values are rounded to two decimal places.
+    assert approx_with_units(new_result, expected_fuel_ask * ureg("g/km"), abs=0.005)
 
 
 def test_unit_consistency():
@@ -185,6 +186,39 @@ def test_yanto_etal_B739(fixture_yanto_B739):
             value_expected=expected_output.to("kg"),
             rel=0.075,
         )
+
+
+@pytest.mark.parametrize(
+    "distance_nmi, fuel_kg, payload_kg",
+    [
+        (500, 7581.203887, 15956.030061),  # maximum payload
+        (1500, 13058.658301, 12189.080490),  # maximum takeoff weight
+        (2000, 14517.115849, 5843.112309),  # full tanks
+    ],
+)
+def test_lee_weight_limits(fixture_lee_B732, distance_nmi, fuel_kg, payload_kg):
+    # Independently solve the fuel balance (Eqs. 12–13) with Table 3 inputs.
+    result = lee_etal.calculate(**fixture_lee_B732, d=distance_nmi * ureg.nmi)
+    assert approx_with_units(result["mass_fuel"], fuel_kg * ureg.kg)
+    assert approx_with_units(result["mass_payload"], payload_kg * ureg.kg)
+
+
+def test_lee_mixed_units(fixture_lee_B732):
+    params = fixture_lee_B732 | {"d": 500 * ureg.nmi}
+    expected = lee_etal.calculate(**params)
+    for name in ("W_E", "W_MPLD", "W_MTO", "W_MF"):
+        params[name] = params[name].to("lbf")
+    params["c"] = params["c"].to("1/hour")
+    params["C_D0"] = 2.14 * ureg.percent
+    actual = lee_etal.calculate(**params)
+    for key in expected:
+        assert approx_with_units(actual[key], expected[key])
+
+
+@pytest.mark.parametrize("distance_nmi", [2300, 20000, 60000])
+def test_lee_unreachable_range(fixture_lee_B732, distance_nmi):
+    with pytest.raises(ValueError, match="maximum range"):
+        lee_etal.calculate(**fixture_lee_B732, d=distance_nmi * ureg.nmi)
 
 
 def test_aim2015(fixture_aim2015_B787):

@@ -915,7 +915,8 @@ class lee_etal:
         ValueError
             If the ICAO aircraft designator is not found in the model data.
         ValueError
-            If any parameter is less than zero.
+            If a physical parameter is non-positive or the range cannot be flown
+            within the takeoff and fuel weight limits.
         """
         parameters = [W_E, W_MPLD, W_MTO, W_MF, S, C_D0, C_D2, c, h, V, d]
         if any(param <= 0 for param in parameters):
@@ -927,12 +928,14 @@ class lee_etal:
 
         q = _calculate_dynamic_pressure(speed=V, altitude=h)
         q = q.to("N/m^2").magnitude
-        c = c.magnitude
+        c = c.to("1/s").magnitude
+        C_D0 = float(C_D0)
+        C_D2 = float(C_D2)
         S = S.to("m^2").magnitude
-        W_E = W_E.magnitude
-        W_MPLD = W_MPLD.magnitude
-        W_MTO = W_MTO.magnitude
-        W_MF = W_MF.magnitude
+        W_E = W_E.to("N").magnitude
+        W_MPLD = W_MPLD.to("N").magnitude
+        W_MTO = W_MTO.to("N").magnitude
+        W_MF = W_MF.to("N").magnitude
         d = d.to("m").magnitude
         h = h.to("m").magnitude
         V = V.to("m/s").magnitude
@@ -950,6 +953,8 @@ class lee_etal:
 
         A_1 = (1 / (q * S)) * math.sqrt(C_D2 / C_D0)  # Eqn.(14) in Lee et al.
         A_2 = (c / V) * math.sqrt(C_D2 * C_D0)  # Eqn.(15) in Lee et al.
+        if A_2 * d >= math.pi / 2:
+            raise ValueError("Distance exceeds the aircraft's maximum range.")
         A_d = math.tan(A_2 * d)  # Eqn.(16) in Lee et al.
         A_3 = f_inc + f_man  # Eqn.(18) in Lee et al.
         A_4 = 1 + f_res  # Eqn.(19) in Lee et al.
@@ -964,35 +969,27 @@ class lee_etal:
             a = A_1 * A_3 * A_d
             b = A_1 * A_4 * A_d * W_ZF + A_3 - 1
             c = A_4 * W_ZF + (A_d / A_1)
-            W_TO = (-b + math.sqrt(b**2 - 4 * a * c)) / (
-                2 * a
-            )  # Eqn.(17) in Lee et al.
-            W_F = W_TO - W_PLD
+            # Eq. (17) requires the smaller root. Rationalise to avoid cancellation.
+            W_TO = 2 * c / (-b + math.sqrt(b**2 - 4 * a * c))
+            W_F = W_TO - W_ZF
         else:
             W_F = W_MTO - W_MZF  # Figure 5(c) in Lee et al.
-            if W_F < W_MF:  # Figure 5(e) in Lee et al.
-                W_PLD = W_MZF - W_E
-            else:  # Figure 5(g) in Lee et al.
-                # quadratic formula ax^2 + bx + c = 0
-                a = A_1 * A_d * (A_3 + A_4)  # Eqn.(22) in Lee et al.
-                b = (
-                    2 * A_1 * A_d * (A_3 + A_4) * W_E
-                    + A_1 * A_d * (2 * A_3 + A_4) * W_MF
-                    + A_3
-                    + A_4
-                    - 1
-                )  # Eqn.(23) in Lee et al.
-                c = (
-                    A_1 * A_d * (A_3 + A_4) * W_E**2
-                    + A_1 * A_d * (2 * A_3 + A_4) * W_E * W_MF
-                    + A_1 * A_3 * A_d * W_MF**2
-                    + (A_3 + A_4 - 1) * W_E
-                    + (A_3 - 1) * W_MF
-                    + (A_d / A_1)
-                )  # Eqn.(24) in Lee et al.
-                W_PLD = (-b + math.sqrt(b**2 - 4 * a * c)) / (
-                    2 * a
-                )  # Eqn.(21) in Lee et al.
+            W_PLD = W_MZF - W_E
+
+        if W_F >= W_MF:  # Figure 5(g) in Lee et al.
+            W_F = W_MF
+            # Substitute W_ZF = W_TO - W_MF in Eq. (17). This is Eq. (21)
+            # expressed in takeoff weight instead of payload weight.
+            a = A_1 * A_d * (A_3 + A_4)
+            b = A_3 + A_4 - 1 - A_1 * A_4 * A_d * W_MF
+            c = A_d / A_1 - A_4 * W_MF
+            if c >= 0:
+                raise ValueError("Distance exceeds the aircraft's maximum range.")
+            W_TO = -2 * c / (b + math.sqrt(b**2 - 4 * a * c))
+            W_PLD = W_TO - W_E - W_F
+
+        if W_PLD < 0 or W_F < 0:
+            raise ValueError("Distance exceeds the aircraft's maximum range.")
 
         g = 9.8067 * (ureg.m / ureg.s**2)
         m_f = (W_F * ureg.N) / g

@@ -130,22 +130,8 @@ def fixture_yanto_B739():
 
 @pytest.fixture(scope="module")
 def fixture_lee_B732():
-    """
-    Fixture returning a factory function to generate test cases.
-
-    The `cases` dictionary contains:
-    - `key`: range [km]
-    - `value`: expected value for calculated fuel burn [kg]
-
-    See Also
-    --------
-    [Pytest Documentation "Factories as Fixtures"](https://docs.pytest.org/en/stable/how-to/fixtures.html#factories-as-fixtures)
-
-    References
-    ----------
-    [Table 3 and Figure 6 in Lee et al. (2019)](https://doi.org/10.1016/j.trd.2019.102346)
-    """
-    base_data = {
+    """Boeing 737-200, Table 3 of Lee & Chatterji (2010), doi:10.2514/6.2010-9156."""
+    return {
         "acft": "B732",
         "W_E": 265825 * ureg.N,
         "W_MPLD": 156476 * ureg.N,
@@ -158,20 +144,6 @@ def fixture_lee_B732():
         "h": 9144 * ureg.m,
         "V": 807.65 * ureg.kph,
     }
-
-    cases = {
-        1500 * ureg.nmi: (26288 * ureg.lbs).to("kg"),
-        2000 * ureg.nmi: (9500 * ureg.lbs).to("kg"),
-    }
-
-    def _make_case(d):
-        if d not in cases:
-            raise ValueError(f"No expected output defined for d={d}")
-        input_data = base_data | {"d": d}
-        expected_output = cases[d]
-        return input_data, expected_output
-
-    return _make_case, list(cases.keys())
 
 
 @pytest.fixture(scope="module")

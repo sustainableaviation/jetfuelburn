@@ -126,7 +126,7 @@ class TestHaversine:
     def test_calculate_haversine_distance_zero_distance(self):
         """Test haversine distance for the same point."""
         distance = _calculate_haversine_distance(10, 20, 10, 20)
-        assert approx_with_units(distance, 0 * ureg.km, abs=1e-6 * ureg.km)
+        assert approx_with_units(distance, 0 * ureg.km, abs=1e-6)
 
     def test_calculate_haversine_distance_known_distance(self):
         """Test haversine distance between ZRH and SFO."""
