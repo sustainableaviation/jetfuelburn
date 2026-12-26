@@ -3,6 +3,12 @@
 The format of this log is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## `4.1.0` (26. December 2026)
+
+### Added
+
+- `reducedorder.bruder_etal` estimates fuel per flight from distance and seat capacity using the five published [FlightClim regressions](https://doi.org/10.5194/gmd-19-3551-2026-supplement) for 101–600 seats.
+
 ## `4.0.1` (26. December 2026)
 
 ### Fixed

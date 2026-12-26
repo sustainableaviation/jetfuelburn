@@ -9,4 +9,4 @@ from pint import UnitRegistry, set_application_registry
 ureg = UnitRegistry()
 set_application_registry(ureg)
 
-__version__ = "4.0.1"
+__version__ = "4.1.0"
