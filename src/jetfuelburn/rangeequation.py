@@ -166,6 +166,8 @@ class range_equation:
         )
         ```
         """
+        if not math.isfinite(R.magnitude) or R < 0:
+            raise ValueError("Range must be finite and non-negative.")
         if integration_mass_step < 1 * ureg.kg:
             raise ValueError("integration_mass_step must be at least 1 kg")
         if m_after_cruise <= 0 * ureg.kg:
@@ -194,13 +196,24 @@ class range_equation:
         m_current = m_after_cruise
         R_current = 0 * ureg.km
 
+        # Mach number and altitude are constant throughout this integration.
+        tsfc = ureg.Quantity(func_TSFC(M=M, h=h)).to("s/m")
+        if not math.isfinite(tsfc.magnitude) or tsfc <= 0:
+            raise ValueError("TSFC must be finite and positive.")
+
+        def specific_air_range(lift: pint.Quantity) -> pint.Quantity:
+            ld = float(func_LD(L=lift, M=M, h=h))
+            if not math.isfinite(ld) or ld <= 0:
+                raise ValueError("Lift-to-drag ratio must be finite and positive.")
+            return V * ld / (tsfc * lift)
+
         while R_current < R:
             L_A = m_current * ureg.gravity
             L_B = (m_current + integration_mass_step) * ureg.gravity
-            SAR_A = (V * func_LD(L=L_A, M=M, h=h)) / (func_TSFC(M=M, h=h) * L_A)
-            SAR_B = (V * func_LD(L=L_B, M=M, h=h)) / (func_TSFC(M=M, h=h) * L_B)
-            SAR_avg = (SAR_A + SAR_B) / 2
+            SAR_avg = (specific_air_range(L_A) + specific_air_range(L_B)) / 2
             delta_R = (SAR_avg * integration_mass_step).to("km")
+            if not math.isfinite(delta_R.magnitude) or R_current + delta_R <= R_current:
+                raise ValueError("Integration step must increase the range.")
             R_current += delta_R
             m_current += integration_mass_step
 
@@ -483,7 +496,7 @@ class range_equation:
         V : pint.Quantity
             Average cruise speed of the aircraft (TAS) [speed]
         V_headwind : pint.Quantity
-            Average speed of the headwind component [speed]
+            Average headwind component [speed]. Use a negative value for a tailwind.
         TSFC : pint.Quantity
             Thrust Specific Fuel Consumption of the aircraft during cruise [time/distance]
         lost_fuel_fraction : float | pint.Quantity, optional
@@ -564,12 +577,18 @@ class range_equation:
             return 0 * ureg.kg
 
         H = (LD * V) / (TSFC * ureg.gravity)
-        m_fuel = m_after_cruise * (
-            (1 / math.exp((-R / H) * (1 - (V_headwind / V))))
-            - lost_fuel_fraction
-            + recovered_fuel_fraction
-            - 1
+        # Eq. (19) gives fuel as a fraction of takeoff mass. Apply both
+        # corrections before solving for fuel in terms of landing mass.
+        fuel_fraction = (
+            -math.expm1(-R / (H * (1 - V_headwind / V)))
+            + float(lost_fuel_fraction)
+            - float(recovered_fuel_fraction)
         )
+        if not 0 <= fuel_fraction < 1:
+            raise ValueError(
+                "The inputs imply a negative fuel or non-positive landing mass."
+            )
+        m_fuel = m_after_cruise * fuel_fraction / (1 - fuel_fraction)
         return m_fuel.to("kg")
 
     @staticmethod

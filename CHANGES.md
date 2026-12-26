@@ -3,6 +3,14 @@
 The format of this log is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- `reducedorder.lee_etal.calculate()` now uses the smaller takeoff-weight root at maximum payload, subtracts the full zero-fuel weight, and limits fuel to tank capacity. It converts weights to newtons and specific fuel consumption to inverse seconds and rejects distances requiring a negative payload.
+- `range_equation.calculate_improved()` now accounts for wind through ground speed and applies the climb and descent corrections to the takeoff mass fraction. Previously, a headwind decreased estimated burn and short flights could return negative fuel.
+- `range_equation.calculate_stepclimb_integration()` now rejects non-positive thrust-specific fuel consumption or lift-to-drag ratios that could prevent the integration from terminating.
+
 ## `4.0.0` (18. October 2026)
 
 ### Breaking Changes
