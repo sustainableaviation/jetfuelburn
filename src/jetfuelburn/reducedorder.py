@@ -1,4 +1,4 @@
-"""Reduced-order fuel burn models, fitted by their authors to simulated or reported flights and keyed by aircraft type."""
+"""Reduced-order fuel burn models for individual aircraft types and seat categories."""
 
 import csv
 import json
@@ -7,6 +7,136 @@ from importlib import resources
 import pint
 from jetfuelburn import ureg
 from jetfuelburn.utility.physics import _calculate_dynamic_pressure
+
+
+class bruder_etal:
+    r"""
+    This class implements the reduced-order fuel burn model of Bruder et al. (2026).
+
+    In this model, fuel burn is a quadratic function of flight distance.
+    The regression coefficients in Equation (S6) were fitted to simulated flights
+    for each of five seat categories.
+
+    Fuel burn is calculated according to Section S2.1 of the [supplement](https://doi.org/10.5194/gmd-19-3551-2026-supplement) to Bruder et al. (2026):
+
+    $$
+        F = a_0 + a_1 \cdot d + a_2 \cdot d^2
+    $$
+
+    | Symbol  | Unit    | Description                         |
+    |---------|---------|-------------------------------------|
+    | $F$     | kg      | Fuel burned during the flight       |
+    | $d$     | km      | Flight distance                     |
+    | $a_0$   | kg      | Regression constant (intercept)     |
+    | $a_1$   | kg/km   | Linear coefficient for distance     |
+    | $a_2$   | kg/km²  | Quadratic coefficient for distance  |
+
+    Warnings
+    --------
+    When using the great-circle distance between origin and destination, add 95 km
+    before calling `calculate()`. The function uses the supplied distance without further adjustment.
+
+    > To account for the common deviation from the most direct great circle route 95 km are added to
+    > the great circle distance for every flight.
+
+    — Bruder et al. (2026), [FlightClim supplement, Section S7, p. 25, item 5](https://doi.org/10.5194/gmd-19-3551-2026-supplement)
+
+    The coefficients in Table S1 are given to fewer significant figures than those in the
+    FlightClim spreadsheet. The calculated fuel mass may therefore differ from the spreadsheet result.
+
+    Notes
+    -----
+    The maximum flight distance depends on the number of available seats
+    (cf. Table S1 of the supplement to Bruder et al. (2026)).
+
+    | Available seats | Maximum flight distance |
+    |-----------------|-------------------------|
+    | 101–151         | 6,000 km                |
+    | 152–201         | 7,000 km                |
+    | 202–251         | 13,000 km               |
+    | 252–301         | 13,450 km               |
+    | 302–600         | 14,500 km               |
+
+    References
+    ----------
+    Bruder, H., Thor, R. N., Niklaß, M., Dahlmann, K., Eichinger, R., Linke, F., Grewe, V., Matthes, S., & Unterstrasser, S. (2026).
+    The DLR CO2-equivalent estimator FlightClim v1.0:
+    an easy-to-use estimation of per flight CO2 and non-CO2 climate effects.
+    _Geoscientific Model Development_, 19, 3551–3567.
+    <https://doi.org/10.5194/gmd-19-3551-2026>
+
+    Licensing Note
+    --------------
+    Coefficients from Table S1 of the [supplement](https://doi.org/10.5194/gmd-19-3551-2026-supplement),
+    [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+    Full notice in [`NOTICE.md`](https://github.com/sustainableaviation/jetfuelburn/blob/main/NOTICE.md).
+
+    Example
+    -------
+    ```pyodide install='jetfuelburn'
+    from jetfuelburn import ureg
+    from jetfuelburn.reducedorder import bruder_etal
+    bruder_etal.calculate(
+        distance=1500 * ureg.km,
+        available_seats=180,
+    )
+    ```
+    """
+
+    # Table S1. Seat limits, maximum distance [km], a0 [kg], a1 [kg/km], a2 [kg/km²].
+    _regression_coefficients = (
+        (101, 151, 6000, 632.36, 2.5809, 5.0e-5),
+        (152, 201, 7000, 629.27, 2.5388, 3.8e-5),
+        (202, 251, 13000, 997.62, 4.6586, 7.3e-5),
+        (252, 301, 13450, 2789.10, 4.1618, 2.2e-4),
+        (302, 600, 14500, 2277.30, 8.5406, 2.4e-4),
+    )
+
+    @staticmethod
+    @ureg.check("[length]", None)
+    def calculate(
+        distance: pint.Quantity,
+        available_seats: int,
+    ) -> pint.Quantity:
+        """
+        Given a flight distance and the number of available seats, calculates the fuel burned during flight.
+
+        Parameters
+        ----------
+        distance : pint.Quantity
+            Flight distance including the allowance for departure and arrival [length]
+        available_seats : int
+            Number of available seats (101–600)
+
+        Returns
+        -------
+        pint.Quantity
+            Fuel mass [kg]
+
+        Raises
+        ------
+        ValueError
+            If the number of available seats is not an integer between 101 and 600.
+        ValueError
+            If the flight distance is non-positive or non-finite.
+        ValueError
+            If the flight distance exceeds the maximum range for the seat category.
+        """
+        if not isinstance(available_seats, int):
+            raise ValueError("Available seats must be an integer.")
+        d = distance.to("km").magnitude
+        if not math.isfinite(d) or d <= 0:
+            raise ValueError("Flight distance must be finite and positive.")
+
+        for lower, upper, limit, a0, a1, a2 in bruder_etal._regression_coefficients:
+            if lower <= available_seats <= upper:
+                if d > limit:
+                    raise ValueError(
+                        f"Flight distance exceeds {limit} km for {lower}–{upper} seats."
+                    )
+                return (a0 + a1 * d + a2 * d**2) * ureg.kg
+
+        raise ValueError("Available seats must be between 101 and 600.")
 
 
 class montlaur_etal:
@@ -2869,9 +2999,8 @@ def models_for_aircraft(acft: str) -> list[str]:
     `list_aircraft()` method. Each returned name is a class in `jetfuelburn.reducedorder`
     whose `calculate()` method accepts that aircraft.
 
-    Note that models which are not keyed by aircraft type (e.g. `montlaur_etal` and `sacchi_etal`,
-    which select their regression from seat count or passenger capacity) do not expose an
-    `list_aircraft()` method and are therefore never included.
+    Models that use seat counts (`bruder_etal`, `montlaur_etal` and `sacchi_etal`)
+    have no `list_aircraft()` method and are excluded.
 
     Parameters
     ----------

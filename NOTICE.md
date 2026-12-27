@@ -46,6 +46,19 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 https://creativecommons.org/licenses/by/4.0/
 
+### Bruder et al. (2026) (`reducedorder.bruder_etal`)
+
+Coefficients in `src/jetfuelburn/reducedorder.py`, class `bruder_etal`.
+
+Table S1 of the supplement to Bruder, H., Thor, R. N., Niklaß, M., Dahlmann, K., Eichinger, R.,
+Linke, F., Grewe, V., Matthes, S., & Unterstrasser, S. (2026).
+The DLR CO2-equivalent estimator FlightClim v1.0: an easy-to-use estimation of per flight CO2 and non-CO2 climate effects.
+_Geoscientific Model Development_, 19, 3551–3567. https://doi.org/10.5194/gmd-19-3551-2026-supplement
+
+© 2026 The Authors. Seat categories, range limits and coefficients transcribed as printed in the
+supplementary PDF. Equation (S6) implemented independently in Python. The separately licensed
+FlightClim spreadsheet and its additional data are excluded.
+
 ### Seymour et al. (2020) (`reducedorder.seymour_etal`)
 
 Coefficients in `src/jetfuelburn/reducedorder.py`, class `seymour_etal`.
